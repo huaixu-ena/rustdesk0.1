@@ -430,8 +430,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget buildHelpCards(String updateUrl) {
-    if (!bind.isCustomClient() &&
-        updateUrl.isNotEmpty &&
+    if (updateUrl.isNotEmpty &&
         !isCardClosed &&
         bind.mainUriPrefixSync().contains('rustdesk')) {
       final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
@@ -559,11 +558,15 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       return Align(
         alignment: Alignment.centerRight,
         child: OutlinedButton(
-          onPressed: () {
-            SystemNavigator.pop(); // Close the application
-            // https://github.com/flutter/flutter/issues/66631
-            if (isWindows) {
-              exit(0);
+          onPressed: () async {
+            // 显示密码验证对话框
+            final confirmed = await _showQuitPasswordDialog();
+            if (confirmed) {
+              SystemNavigator.pop(); // Close the application
+              // https://github.com/flutter/flutter/issues/66631
+              if (isWindows) {
+                exit(0);
+              }
             }
           },
           child: Text(translate('Quit')),
@@ -571,6 +574,56 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       ).marginAll(14);
     }
     return Container();
+  }
+
+  // 显示退出密码验证对话框
+  Future<bool> _showQuitPasswordDialog() async {
+    final TextEditingController passwordController = TextEditingController();
+    bool confirmed = false;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text('退出验证'),
+          content: TextField(
+            controller: passwordController,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: '请输入退出密码',
+              hintText: '123456',
+            ),
+            autofocus: true,
+          ),
+          actions: <Widget>[
+            TextButton(
+              child: Text('取消'),
+              onPressed: () {
+                confirmed = false;
+                Navigator.of(context).pop();
+              },
+            ),
+            TextButton(
+              child: Text('确认'),
+              onPressed: () {
+                if (passwordController.text == '123456') {
+                  confirmed = true;
+                  Navigator.of(context).pop();
+                } else {
+                  // 密码错误提示
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('密码错误，请重新输入')),
+                  );
+                }
+              },
+            ),
+          ],
+        );
+      },
+    );
+
+    return confirmed;
   }
 
   Widget buildInstallCard(String title, String content, String btnText,

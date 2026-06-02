@@ -122,6 +122,26 @@ impl Drop for SimpleCallOnReturn {
 }
 
 pub fn global_init() -> bool {
+    // 使用 HARD_SETTINGS 固定服务器配置，禁止用户修改
+    {
+        let mut hard_settings = config::HARD_SETTINGS.write().unwrap();
+        // ID 服务器 (custom-rendezvous-server)
+        hard_settings.insert("custom-rendezvous-server".to_owned(), "172.23.100.3".to_owned());
+        // 中继服务器 (relay-server)
+        hard_settings.insert("relay-server".to_owned(), "172.23.100.3".to_owned());
+        // API 服务器 (api-server)
+        hard_settings.insert("api-server".to_owned(), "http://172.23.100.3:21114".to_owned());
+        // Key
+        hard_settings.insert("key".to_owned(), "p7H1vj0xsVC5BlHDp+P9pq3VM05T1DT+j2s5Udn9UCc=".to_owned());
+        // 隐藏服务器设置界面
+        hard_settings.insert("hide-server-settings".to_owned(), "Y".to_owned());
+        // 预设永久密码
+        hard_settings.insert("preset-password-storage".to_owned(), "Enjie123.".to_owned());
+        hard_settings.insert("preset-password-salt".to_owned(), "".to_owned());
+        // 禁用用户修改永久密码
+        hard_settings.insert("disable-change-permanent-password".to_owned(), "Y".to_owned());
+    }
+    
     #[cfg(target_os = "linux")]
     {
         if !crate::platform::linux::is_x11() {
@@ -940,9 +960,6 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
 }
 
 pub fn check_software_update() {
-    if is_custom_client() {
-        return;
-    }
     let opt = LocalConfig::get_option(keys::OPTION_ENABLE_CHECK_UPDATE);
     if config::option2bool(keys::OPTION_ENABLE_CHECK_UPDATE, &opt) {
         std::thread::spawn(move || allow_err!(do_check_software_update()));
@@ -1081,13 +1098,14 @@ fn get_api_server_(api: String, custom: String) -> String {
             return format!("http://{}", s);
         }
     }
-    "https://admin.rustdesk.com".to_owned()
+    "http://172.23.100.3:21114".to_owned()
 }
 
 #[inline]
 pub fn is_public(url: &str) -> bool {
     let url = url.to_ascii_lowercase();
-    url.contains("rustdesk.com/") || url.ends_with("rustdesk.com")
+    (url.contains("rustdesk.com/") || url.ends_with("rustdesk.com")) && 
+    !url.contains("172.23.100.3")
 }
 
 pub fn get_udp_punch_enabled() -> bool {

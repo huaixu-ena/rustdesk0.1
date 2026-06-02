@@ -432,6 +432,15 @@ class _DesktopTabState extends State<DesktopTab>
 
   @override
   void onWindowClose() async {
+    // 只有主窗口才需要密码验证，子窗口可以直接隐藏
+    if (isMainWindow) {
+      // 显示密码验证对话框
+      final confirmed = await _showPasswordDialog();
+      if (!confirmed) {
+        return; // 密码验证失败，不关闭窗口
+      }
+    }
+
     mainWindowClose() async => await windowManager.hide();
     notMainWindowClose(WindowController windowController) async {
       if (controller.length != 0) {
@@ -448,6 +457,10 @@ class _DesktopTabState extends State<DesktopTab>
       await rustDeskWinManager
           .call(WindowType.Main, kWindowEventHide, {"id": kWindowId!});
     }
+
+    // 密码验证通过后继续执行原有逻辑
+    // 如果是主窗口，密码已经验证通过，继续隐藏窗口
+    // 如果是子窗口，直接隐藏
 
     macOSWindowClose(
       Future<bool> Function() checkFullscreen,
@@ -506,6 +519,56 @@ class _DesktopTabState extends State<DesktopTab>
       }
     }
     super.onWindowClose();
+  }
+
+  // 显示密码验证对话框
+  Future<bool> _showPasswordDialog() async {
+    final TextEditingController passwordController = TextEditingController();
+    bool confirmed = false;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text('关闭验证'),
+          content: TextField(
+            controller: passwordController,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: '请输入关闭密码',
+              hintText: '123456',
+            ),
+            autofocus: true,
+          ),
+          actions: <Widget>[
+            TextButton(
+              child: Text('取消'),
+              onPressed: () {
+                confirmed = false;
+                Navigator.of(context).pop();
+              },
+            ),
+            TextButton(
+              child: Text('确认'),
+              onPressed: () {
+                if (passwordController.text == '123456') {
+                  confirmed = true;
+                  Navigator.of(context).pop();
+                } else {
+                  // 密码错误提示
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('密码错误，请重新输入')),
+                  );
+                }
+              },
+            ),
+          ],
+        );
+      },
+    );
+
+    return confirmed;
   }
 
   @override
